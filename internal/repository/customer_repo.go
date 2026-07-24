@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -63,4 +64,45 @@ func (r *OrderRepository) Create(ctx context.Context, order *domain.Order) error
 	}
 
 	return nil
+}
+
+func (r *OrderRepository) Get(ctx context.Context, orderID string) (*domain.Order, error) {
+	parsedID, err := uuid.Parse(orderID)
+	if err != nil {
+		return nil, fmt.Errorf("invalid order id format: %w", err)
+	}
+
+	queries := db.New(r.pool)
+	rows, err := queries.GetOrderWithItems(ctx, parsedID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch order: %w", err)
+	}
+
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("order not found")
+	}
+
+	order := &domain.Order{
+		ID:         rows[0].OrderID,
+		CustomerID: rows[0].CustomerID,
+		Items:      make([]domain.OrderItem, 0, len(rows)),
+	}
+
+	for _, row := range rows {
+		priceFloat, err := row.UnitPrice.Float64Value()
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse item unit price: %w", err)
+		}
+
+		item := domain.OrderItem{
+			ID:         row.ItemID,
+			MenuItemID: row.MenuItemID,
+			Quantity:   int(row.Quantity),
+			UnitPrice:  priceFloat.Float64,
+		}
+
+		order.Items = append(order.Items, item)
+	}
+
+	return order, nil
 }
