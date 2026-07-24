@@ -8,33 +8,43 @@ import (
 )
 
 type Customer struct {
-	Id      uuid.UUID
+	ID      uuid.UUID
 	Name    string
 	Address string
 	Phone   string
 }
 
-func NewCustomer(name, address, phone string) *Customer {
+func NewCustomer(name, address, phone string) (*Customer, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, errors.New("customer name cannot be empty")
+	}
+
 	return &Customer{
-		Id:      uuid.New(),
+		ID:      uuid.New(),
 		Name:    name,
 		Address: address,
 		Phone:   phone,
-	}
+	}, nil
 }
 
-func (c *Customer) Rename(newName string) error {
-	if strings.TrimSpace(newName) == "" {
-		return errors.New("name cannot be empty")
+type UpdateCustomerInput struct {
+	Name    *string
+	Address *string
+	Phone   *string
+}
+
+func (c *Customer) Update(input UpdateCustomerInput) error {
+	if input.Name != nil {
+		if strings.TrimSpace(*input.Name) == "" {
+			return errors.New("customer name cannot be empty")
+		}
+		c.Name = *input.Name
 	}
-	c.Name = newName
+	if input.Address != nil {
+		c.Address = *input.Address
+	}
+	if input.Phone != nil {
+		c.Phone = *input.Phone
+	}
 	return nil
-}
-
-func (c *Customer) Relocate(newAddress string) {
-	c.Address = newAddress
-}
-
-func (c *Customer) UpdatePhone(newPhone string) {
-	c.Phone = newPhone
 }
