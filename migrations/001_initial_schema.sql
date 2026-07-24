@@ -34,7 +34,7 @@ CREATE TABLE order_items (
     menu_item_id UUID NOT NULL REFERENCES menu_items(id) ON DELETE RESTRICT,
     quantity     INT NOT NULL CHECK (quantity > 0),
     unit_price   NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT unique_order_menu_item UNIQUE (order_id, menu_item_id)
 );
