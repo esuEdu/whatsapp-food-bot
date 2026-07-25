@@ -19,15 +19,8 @@ func NewCustomerRepository(pool *pgxpool.Pool) *CustomerRepository {
 }
 
 func (r *CustomerRepository) Cretae(ctx context.Context, customer *domain.Customer) error {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	qtx := db.New(r.pool).WithTx(tx)
-
-	_, err = qtx.CreateCustomer(ctx, db.CreateCustomerParams{
+	queries := db.New(r.pool)
+	_, err := queries.CreateCustomer(ctx, db.CreateCustomerParams{
 		ID:      customer.ID,
 		Name:    customer.Name,
 		Address: customer.Address,
@@ -35,10 +28,6 @@ func (r *CustomerRepository) Cretae(ctx context.Context, customer *domain.Custom
 	})
 	if err != nil {
 		return fmt.Errorf("failed to insert user: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transation: %w", err)
 	}
 
 	return nil
