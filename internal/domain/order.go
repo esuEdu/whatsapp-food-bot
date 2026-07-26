@@ -6,9 +6,30 @@ import (
 	"github.com/google/uuid"
 )
 
+type OrderStatus string
+
+const (
+	OrderStatusPending   OrderStatus = "pending"
+	OrderStatusConfirmed OrderStatus = "confirmed"
+	OrderStatusPreparing OrderStatus = "preparing"
+	OrderStatusReady     OrderStatus = "ready"
+	OrderStatusDelivered OrderStatus = "delivered"
+	OrderStatusCancelled OrderStatus = "cancelled"
+)
+
+func (s OrderStatus) Valid() bool {
+	switch s {
+	case OrderStatusPending, OrderStatusConfirmed, OrderStatusPreparing,
+		OrderStatusReady, OrderStatusDelivered, OrderStatusCancelled:
+		return true
+	}
+	return false
+}
+
 type Order struct {
 	ID         uuid.UUID
 	CustomerID uuid.UUID
+	Status     OrderStatus
 	Items      []OrderItem
 }
 
@@ -23,6 +44,7 @@ func NewOrder(customerID uuid.UUID, items []OrderItem) (*Order, error) {
 	return &Order{
 		ID:         uuid.New(),
 		CustomerID: customerID,
+		Status:     OrderStatusPending,
 		Items:      items,
 	}, nil
 }

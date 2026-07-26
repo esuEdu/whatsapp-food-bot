@@ -32,6 +32,7 @@ func (r *OrderRepository) Create(ctx context.Context, order *domain.Order) error
 	_, err = qtx.CreateOrder(ctx, db.CreateOrderParams{
 		ID:         order.ID,
 		CustomerID: order.CustomerID,
+		Status:     db.OrderStatus(order.Status),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to insert order: %w", err)
@@ -39,7 +40,6 @@ func (r *OrderRepository) Create(ctx context.Context, order *domain.Order) error
 
 	itemsParams := make([]db.CreateOrderItemsParams, len(order.Items))
 	for i, item := range order.Items {
-
 		var unitPrice pgtype.Numeric
 		if err := unitPrice.Scan(fmt.Sprintf("%.2f", item.UnitPrice)); err != nil {
 			return fmt.Errorf("invalid unit price: %w", err)
@@ -85,6 +85,7 @@ func (r *OrderRepository) List(ctx context.Context, limit, offset int32) ([]doma
 		orders[i] = domain.Order{
 			ID:         row.ID,
 			CustomerID: row.CustomerID,
+			Status:     domain.OrderStatus(row.Status),
 		}
 	}
 
@@ -110,6 +111,7 @@ func (r *OrderRepository) Get(ctx context.Context, orderID string) (*domain.Orde
 	order := &domain.Order{
 		ID:         rows[0].OrderID,
 		CustomerID: rows[0].CustomerID,
+		Status:     domain.OrderStatus(rows[0].Status),
 		Items:      make([]domain.OrderItem, 0, len(rows)),
 	}
 
@@ -130,4 +132,26 @@ func (r *OrderRepository) Get(ctx context.Context, orderID string) (*domain.Orde
 	}
 
 	return order, nil
+}
+
+func (r *OrderRepository) UpdateStatus(ctx context.Context, orderID string, status domain.OrderStatus) error {
+	if !status.Valid() {
+		return fmt.Errorf("invalid order status: %q", status)
+	}
+
+	parsedID, err := uuid.Parse(orderID)
+	if err != nil {
+		return fmt.Errorf("invalid order id format: %w", err)
+	}
+
+	queries := db.New(r.pool)
+	_, err = queries.UpdateOrderStatus(ctx, db.UpdateOrderStatusParams{
+		ID:     parsedID,
+		Status: db.OrderStatus(status),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to update order status: %w", err)
+	}
+
+	return nil
 }

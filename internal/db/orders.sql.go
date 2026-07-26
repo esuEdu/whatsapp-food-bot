@@ -13,25 +13,27 @@ import (
 )
 
 const createOrder = `-- name: CreateOrder :one
-INSERT INTO orders (id, customer_id)
-VALUES ($1, $2)
-RETURNING id, customer_id, created_at, updated_at
+INSERT INTO orders (id, customer_id, status)
+VALUES ($1, $2, $3)
+RETURNING id, customer_id, created_at, updated_at, status
 `
 
 type CreateOrderParams struct {
-	ID         uuid.UUID `json:"id"`
-	CustomerID uuid.UUID `json:"customer_id"`
+	ID         uuid.UUID   `json:"id"`
+	CustomerID uuid.UUID   `json:"customer_id"`
+	Status     OrderStatus `json:"status"`
 }
 
 // Insert parent order
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (Order, error) {
-	row := q.db.QueryRow(ctx, createOrder, arg.ID, arg.CustomerID)
+	row := q.db.QueryRow(ctx, createOrder, arg.ID, arg.CustomerID, arg.Status)
 	var i Order
 	err := row.Scan(
 		&i.ID,
 		&i.CustomerID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Status,
 	)
 	return i, err
 }
@@ -45,9 +47,10 @@ type CreateOrderItemsParams struct {
 }
 
 const getOrderWithItems = `-- name: GetOrderWithItems :many
-SELECT 
+SELECT
     o.id AS order_id,
     o.customer_id,
+    o.status,
     i.id AS item_id,
     i.menu_item_id,
     i.quantity,
@@ -60,6 +63,7 @@ WHERE o.id = $1
 type GetOrderWithItemsRow struct {
 	OrderID    uuid.UUID      `json:"order_id"`
 	CustomerID uuid.UUID      `json:"customer_id"`
+	Status     OrderStatus    `json:"status"`
 	ItemID     uuid.UUID      `json:"item_id"`
 	MenuItemID uuid.UUID      `json:"menu_item_id"`
 	Quantity   int32          `json:"quantity"`
@@ -79,6 +83,7 @@ func (q *Queries) GetOrderWithItems(ctx context.Context, id uuid.UUID) ([]GetOrd
 		if err := rows.Scan(
 			&i.OrderID,
 			&i.CustomerID,
+			&i.Status,
 			&i.ItemID,
 			&i.MenuItemID,
 			&i.Quantity,
@@ -95,7 +100,7 @@ func (q *Queries) GetOrderWithItems(ctx context.Context, id uuid.UUID) ([]GetOrd
 }
 
 const listOrders = `-- name: ListOrders :many
-SELECT id, customer_id, created_at, updated_at
+SELECT id, customer_id, status, created_at, updated_at
 FROM orders
 ORDER BY created_at DESC
 LIMIT $1 OFFSET $2
@@ -106,19 +111,28 @@ type ListOrdersParams struct {
 	Offset int32 `json:"offset"`
 }
 
+type ListOrdersRow struct {
+	ID         uuid.UUID          `json:"id"`
+	CustomerID uuid.UUID          `json:"customer_id"`
+	Status     OrderStatus        `json:"status"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 // List orders with pagination
-func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]Order, error) {
+func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]ListOrdersRow, error) {
 	rows, err := q.db.Query(ctx, listOrders, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Order
+	var items []ListOrdersRow
 	for rows.Next() {
-		var i Order
+		var i ListOrdersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.CustomerID,
+			&i.Status,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -130,4 +144,30 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]Order
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateOrderStatus = `-- name: UpdateOrderStatus :one
+UPDATE orders
+SET status = $2, updated_at = NOW()
+WHERE id = $1
+RETURNING id, customer_id, created_at, updated_at, status
+`
+
+type UpdateOrderStatusParams struct {
+	ID     uuid.UUID   `json:"id"`
+	Status OrderStatus `json:"status"`
+}
+
+// Update order status
+func (q *Queries) UpdateOrderStatus(ctx context.Context, arg UpdateOrderStatusParams) (Order, error) {
+	row := q.db.QueryRow(ctx, updateOrderStatus, arg.ID, arg.Status)
+	var i Order
+	err := row.Scan(
+		&i.ID,
+		&i.CustomerID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Status,
+	)
+	return i, err
 }

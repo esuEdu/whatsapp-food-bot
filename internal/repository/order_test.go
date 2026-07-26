@@ -152,6 +152,113 @@ func TestOrderRepository_List_Pagination(t *testing.T) {
 	}
 }
 
+func TestOrderRepository_UpdateStatus(t *testing.T) {
+	pool := newTestPool(t)
+	customerRepo := repository.NewCustomerRepository(pool)
+	menuRepo := repository.NewMenuRepository(pool)
+	orderRepo := repository.NewOrderRepository(pool)
+	ctx := context.Background()
+
+	customer, _ := domain.NewCustomer("Status Owner", "9 Test Rd", "+446666666666")
+	if err := customerRepo.Create(ctx, customer); err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	menuItem, _ := domain.NewMenuItem("Status Item", "desc", "", 2.00)
+	if err := menuRepo.Create(ctx, menuItem); err != nil {
+		t.Fatalf("seed menu item: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(ctx, "DELETE FROM orders WHERE customer_id = $1", customer.ID)
+		pool.Exec(ctx, "DELETE FROM menu_items WHERE id = $1", menuItem.ID)
+		pool.Exec(ctx, "DELETE FROM customers WHERE id = $1", customer.ID)
+	})
+
+	oi, _ := domain.NewOrderItem(uuid.Nil, menuItem.ID, 1, menuItem.Price)
+	order, _ := domain.NewOrder(customer.ID, []domain.OrderItem{*oi})
+	if err := orderRepo.Create(ctx, order); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	// default status is pending
+	got, err := orderRepo.Get(ctx, order.ID.String())
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Status != domain.OrderStatusPending {
+		t.Errorf("initial status = %q, want %q", got.Status, domain.OrderStatusPending)
+	}
+
+	// transition to confirmed
+	if err := orderRepo.UpdateStatus(ctx, order.ID.String(), domain.OrderStatusConfirmed); err != nil {
+		t.Fatalf("UpdateStatus confirmed: %v", err)
+	}
+	got, _ = orderRepo.Get(ctx, order.ID.String())
+	if got.Status != domain.OrderStatusConfirmed {
+		t.Errorf("status after update = %q, want %q", got.Status, domain.OrderStatusConfirmed)
+	}
+
+	// transition through the full lifecycle
+	for _, next := range []domain.OrderStatus{
+		domain.OrderStatusPreparing,
+		domain.OrderStatusReady,
+		domain.OrderStatusDelivered,
+	} {
+		if err := orderRepo.UpdateStatus(ctx, order.ID.String(), next); err != nil {
+			t.Fatalf("UpdateStatus %q: %v", next, err)
+		}
+	}
+	got, _ = orderRepo.Get(ctx, order.ID.String())
+	if got.Status != domain.OrderStatusDelivered {
+		t.Errorf("final status = %q, want %q", got.Status, domain.OrderStatusDelivered)
+	}
+}
+
+func TestOrderRepository_UpdateStatus_InvalidStatus(t *testing.T) {
+	pool := newTestPool(t)
+	repo := repository.NewOrderRepository(pool)
+
+	err := repo.UpdateStatus(context.Background(), uuid.New().String(), domain.OrderStatus("unknown"))
+	if err == nil {
+		t.Fatal("expected error for invalid status, got nil")
+	}
+}
+
+func TestOrderRepository_Create_StatusDefaultsPending(t *testing.T) {
+	pool := newTestPool(t)
+	customerRepo := repository.NewCustomerRepository(pool)
+	menuRepo := repository.NewMenuRepository(pool)
+	orderRepo := repository.NewOrderRepository(pool)
+	ctx := context.Background()
+
+	customer, _ := domain.NewCustomer("Default Status Owner", "10 Test Rd", "+445555555555")
+	if err := customerRepo.Create(ctx, customer); err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	menuItem, _ := domain.NewMenuItem("Default Status Item", "desc", "", 1.00)
+	if err := menuRepo.Create(ctx, menuItem); err != nil {
+		t.Fatalf("seed menu item: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(ctx, "DELETE FROM orders WHERE customer_id = $1", customer.ID)
+		pool.Exec(ctx, "DELETE FROM menu_items WHERE id = $1", menuItem.ID)
+		pool.Exec(ctx, "DELETE FROM customers WHERE id = $1", customer.ID)
+	})
+
+	oi, _ := domain.NewOrderItem(uuid.Nil, menuItem.ID, 1, menuItem.Price)
+	order, _ := domain.NewOrder(customer.ID, []domain.OrderItem{*oi})
+	if err := orderRepo.Create(ctx, order); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	got, err := orderRepo.Get(ctx, order.ID.String())
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Status != domain.OrderStatusPending {
+		t.Errorf("status = %q, want %q", got.Status, domain.OrderStatusPending)
+	}
+}
+
 func TestOrderRepository_Get_InvalidUUID(t *testing.T) {
 	pool := newTestPool(t)
 	repo := repository.NewOrderRepository(pool)
