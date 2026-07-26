@@ -18,7 +18,7 @@ func NewCustomerRepository(pool *pgxpool.Pool) *CustomerRepository {
 	return &CustomerRepository{pool: pool}
 }
 
-func (r *CustomerRepository) Cretae(ctx context.Context, customer *domain.Customer) error {
+func (r *CustomerRepository) Create(ctx context.Context, customer *domain.Customer) error {
 	queries := db.New(r.pool)
 	_, err := queries.CreateCustomer(ctx, db.CreateCustomerParams{
 		ID:      customer.ID,
@@ -101,6 +101,10 @@ func (r *CustomerRepository) Update(ctx context.Context, customer *domain.Custom
 	})
 	if err != nil {
 		return fmt.Errorf("failed to update customer: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return nil

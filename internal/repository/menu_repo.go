@@ -48,6 +48,9 @@ func (r *MenuItemRepository) Get(ctx context.Context, itemID string) (*domain.Me
 
 	queries := db.New(r.pool)
 	i, err := queries.GetMenuItemByID(ctx, parsedID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch menu item: %w", err)
+	}
 
 	floatVal, err := i.Price.Float64Value()
 	if err != nil {
