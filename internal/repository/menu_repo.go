@@ -72,7 +72,10 @@ func (r *MenuItemRepository) Get(ctx context.Context, itemID string) (*domain.Me
 func (r *MenuItemRepository) List(ctx context.Context, limit, offset int32) ([]domain.MenuItem, error) {
 
 	queries := db.New(r.pool)
-	rows, err := queries.ListMenuItems(ctx)
+	rows, err := queries.ListMenuItems(ctx, db.ListMenuItemsParams{
+		Limit:  limit,
+		Offset: offset,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch list of menu items: %w", err)
 	}

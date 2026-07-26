@@ -66,6 +66,31 @@ func (r *OrderRepository) Create(ctx context.Context, order *domain.Order) error
 	return nil
 }
 
+func (r *OrderRepository) List(ctx context.Context, limit, offset int32) ([]domain.Order, error) {
+	queries := db.New(r.pool)
+	rows, err := queries.ListOrders(ctx, db.ListOrdersParams{
+		Limit:  limit,
+		Offset: offset,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch list of orders: %w", err)
+	}
+
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("no orders found")
+	}
+
+	orders := make([]domain.Order, len(rows))
+	for i, row := range rows {
+		orders[i] = domain.Order{
+			ID:         row.ID,
+			CustomerID: row.CustomerID,
+		}
+	}
+
+	return orders, nil
+}
+
 func (r *OrderRepository) Get(ctx context.Context, orderID string) (*domain.Order, error) {
 	parsedID, err := uuid.Parse(orderID)
 	if err != nil {

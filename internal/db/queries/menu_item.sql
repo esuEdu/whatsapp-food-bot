@@ -11,7 +11,8 @@ WHERE id = $1;
 -- name: ListMenuItems :many
 SELECT id, name, description, price, image, created_at, updated_at
 FROM menu_items
-ORDER BY name ASC;
+ORDER BY name ASC
+LIMIT $1 OFFSET $2;
 
 -- name: UpdateMenuItem :one
 UPDATE menu_items

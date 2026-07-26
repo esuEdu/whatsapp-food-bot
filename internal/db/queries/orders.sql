@@ -9,6 +9,13 @@ RETURNING *;
 INSERT INTO order_items (id, order_id, menu_item_id, quantity, unit_price)
 VALUES ($1, $2, $3, $4, $5);
 
+-- List orders with pagination
+-- name: ListOrders :many
+SELECT id, customer_id, created_at, updated_at
+FROM orders
+ORDER BY created_at DESC
+LIMIT $1 OFFSET $2;
+
 -- Fetch order with items
 -- name: GetOrderWithItems :many
 SELECT 

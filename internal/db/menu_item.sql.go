@@ -82,10 +82,16 @@ const listMenuItems = `-- name: ListMenuItems :many
 SELECT id, name, description, price, image, created_at, updated_at
 FROM menu_items
 ORDER BY name ASC
+LIMIT $1 OFFSET $2
 `
 
-func (q *Queries) ListMenuItems(ctx context.Context) ([]MenuItem, error) {
-	rows, err := q.db.Query(ctx, listMenuItems)
+type ListMenuItemsParams struct {
+	Limit  int32 `json:"limit"`
+	Offset int32 `json:"offset"`
+}
+
+func (q *Queries) ListMenuItems(ctx context.Context, arg ListMenuItemsParams) ([]MenuItem, error) {
+	rows, err := q.db.Query(ctx, listMenuItems, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}

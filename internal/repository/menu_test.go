@@ -92,6 +92,33 @@ func TestMenuItemRepository_List(t *testing.T) {
 	}
 }
 
+func TestMenuItemRepository_List_Pagination(t *testing.T) {
+	pool := newTestPool(t)
+	repo := repository.NewMenuRepository(pool)
+	ctx := context.Background()
+
+	// Use names that sort predictably (A < B < C)
+	itemA, _ := domain.NewMenuItem("ZZZ-Pagination-A", "", "", 1.00)
+	itemB, _ := domain.NewMenuItem("ZZZ-Pagination-B", "", "", 2.00)
+	itemC, _ := domain.NewMenuItem("ZZZ-Pagination-C", "", "", 3.00)
+	t.Cleanup(func() {
+		pool.Exec(ctx, "DELETE FROM menu_items WHERE id IN ($1, $2, $3)", itemA.ID, itemB.ID, itemC.ID)
+	})
+
+	_ = repo.Create(ctx, itemA)
+	_ = repo.Create(ctx, itemB)
+	_ = repo.Create(ctx, itemC)
+
+	// Fetch only the last 2 items sorted by name (our ZZZ- prefix puts them at the end)
+	page, err := repo.List(ctx, 2, 1)
+	if err != nil {
+		t.Fatalf("List page 2: %v", err)
+	}
+	if len(page) != 2 {
+		t.Fatalf("expected 2 items, got %d", len(page))
+	}
+}
+
 func TestMenuItemRepository_Update(t *testing.T) {
 	pool := newTestPool(t)
 	repo := repository.NewMenuRepository(pool)

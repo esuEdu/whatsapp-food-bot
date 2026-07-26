@@ -68,6 +68,90 @@ func TestOrderRepository_Create(t *testing.T) {
 	}
 }
 
+func TestOrderRepository_List(t *testing.T) {
+	pool := newTestPool(t)
+	customerRepo := repository.NewCustomerRepository(pool)
+	menuRepo := repository.NewMenuRepository(pool)
+	orderRepo := repository.NewOrderRepository(pool)
+	ctx := context.Background()
+
+	customer, _ := domain.NewCustomer("List Owner", "7 Test Rd", "+448888888888")
+	if err := customerRepo.Create(ctx, customer); err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	menuItem, _ := domain.NewMenuItem("List Item", "desc", "", 3.00)
+	if err := menuRepo.Create(ctx, menuItem); err != nil {
+		t.Fatalf("seed menu item: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(ctx, "DELETE FROM orders WHERE customer_id = $1", customer.ID)
+		pool.Exec(ctx, "DELETE FROM menu_items WHERE id = $1", menuItem.ID)
+		pool.Exec(ctx, "DELETE FROM customers WHERE id = $1", customer.ID)
+	})
+
+	newItem := func() domain.OrderItem {
+		oi, _ := domain.NewOrderItem(uuid.Nil, menuItem.ID, 1, menuItem.Price)
+		return *oi
+	}
+	order1, _ := domain.NewOrder(customer.ID, []domain.OrderItem{newItem()})
+	order2, _ := domain.NewOrder(customer.ID, []domain.OrderItem{newItem()})
+
+	_ = orderRepo.Create(ctx, order1)
+	_ = orderRepo.Create(ctx, order2)
+
+	orders, err := orderRepo.List(ctx, 100, 0)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+
+	found := make(map[uuid.UUID]bool)
+	for _, o := range orders {
+		found[o.ID] = true
+	}
+	if !found[order1.ID] {
+		t.Errorf("order %s not found in List result", order1.ID)
+	}
+	if !found[order2.ID] {
+		t.Errorf("order %s not found in List result", order2.ID)
+	}
+}
+
+func TestOrderRepository_List_Pagination(t *testing.T) {
+	pool := newTestPool(t)
+	customerRepo := repository.NewCustomerRepository(pool)
+	menuRepo := repository.NewMenuRepository(pool)
+	orderRepo := repository.NewOrderRepository(pool)
+	ctx := context.Background()
+
+	customer, _ := domain.NewCustomer("Paged Owner", "8 Test Rd", "+447777777777")
+	if err := customerRepo.Create(ctx, customer); err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	menuItem, _ := domain.NewMenuItem("Paged Item", "desc", "", 4.00)
+	if err := menuRepo.Create(ctx, menuItem); err != nil {
+		t.Fatalf("seed menu item: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(ctx, "DELETE FROM orders WHERE customer_id = $1", customer.ID)
+		pool.Exec(ctx, "DELETE FROM menu_items WHERE id = $1", menuItem.ID)
+		pool.Exec(ctx, "DELETE FROM customers WHERE id = $1", customer.ID)
+	})
+
+	for range 3 {
+		oi, _ := domain.NewOrderItem(uuid.Nil, menuItem.ID, 1, menuItem.Price)
+		o, _ := domain.NewOrder(customer.ID, []domain.OrderItem{*oi})
+		_ = orderRepo.Create(ctx, o)
+	}
+
+	page, err := orderRepo.List(ctx, 2, 0)
+	if err != nil {
+		t.Fatalf("List page: %v", err)
+	}
+	if len(page) != 2 {
+		t.Fatalf("expected 2 orders with limit=2, got %d", len(page))
+	}
+}
+
 func TestOrderRepository_Get_InvalidUUID(t *testing.T) {
 	pool := newTestPool(t)
 	repo := repository.NewOrderRepository(pool)
