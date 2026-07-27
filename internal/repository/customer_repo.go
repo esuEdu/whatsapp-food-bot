@@ -33,6 +33,21 @@ func (r *CustomerRepository) Create(ctx context.Context, customer *domain.Custom
 	return nil
 }
 
+func (r *CustomerRepository) GetByPhone(ctx context.Context, phone string) (*domain.Customer, error) {
+	queries := db.New(r.pool)
+	c, err := queries.GetCustomerByPhone(ctx, phone)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch customer by phone: %w", err)
+	}
+
+	return &domain.Customer{
+		ID:      c.ID,
+		Name:    c.Name,
+		Address: c.Address,
+		Phone:   c.Phone,
+	}, nil
+}
+
 func (r *CustomerRepository) Get(ctx context.Context, customerID string) (*domain.Customer, error) {
 	parsedID, err := uuid.Parse(customerID)
 	if err != nil {

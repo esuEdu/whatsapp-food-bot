@@ -3,6 +3,11 @@ INSERT INTO customers (id, name, address, phone)
 VALUES ($1, $2, $3, $4)
 RETURNING *;
 
+-- name: GetCustomerByPhone :one
+SELECT id, name, address, phone, created_at, updated_at
+FROM customers
+WHERE phone = $1;
+
 -- name: GetCustomerByID :one
 SELECT id, name, address, phone, created_at, updated_at
 FROM customers

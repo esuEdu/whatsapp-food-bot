@@ -16,6 +16,8 @@ import (
 	"github.com/esuEdu/whatsapp-food-bot/internal/config"
 	"github.com/esuEdu/whatsapp-food-bot/internal/handler"
 	"github.com/esuEdu/whatsapp-food-bot/internal/repository"
+	"github.com/esuEdu/whatsapp-food-bot/internal/service"
+	"github.com/esuEdu/whatsapp-food-bot/internal/whatsapp"
 )
 
 func main() {
@@ -42,12 +44,16 @@ func run() error {
 	}
 
 	// Repositories
-	_ = repository.NewCustomerRepository(pool)
-	_ = repository.NewMenuRepository(pool)
-	_ = repository.NewOrderRepository(pool)
+	customers := repository.NewCustomerRepository(pool)
+	menu := repository.NewMenuRepository(pool)
+	orders := repository.NewOrderRepository(pool)
+
+	// WhatsApp client + bot service
+	waClient := whatsapp.NewClient(cfg.WhatsAppToken, cfg.WhatsAppPhoneNumberID)
+	bot := service.NewBotService(waClient, customers, menu, orders)
 
 	// Handlers
-	webhookHandler := handler.NewWebhookHandler(cfg.WebhookVerifyToken)
+	webhookHandler := handler.NewWebhookHandler(cfg.WebhookVerifyToken, bot)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /webhook", webhookHandler.Verify)
