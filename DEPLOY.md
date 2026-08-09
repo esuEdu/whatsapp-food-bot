@@ -97,10 +97,26 @@ Send a WhatsApp message to your business number and watch the `app` logs.
 
 ## Updating
 
+**On the VM directly:**
 ```bash
 git pull
 make deploy        # rebuilds and restarts
 ```
+
+**Or from GitHub (manual, no auto-deploy):** run the **Deploy** workflow from
+the Actions tab (`Actions → Deploy → Run workflow`), choosing the ref to ship.
+It builds/vets as a gate, then SSHes into the VM and runs `make deploy` for you.
+
+Configure these repository secrets first
+(`Settings → Secrets and variables → Actions`):
+
+| Secret | Value |
+| --- | --- |
+| `SSH_HOST` | VM public IP / hostname |
+| `SSH_USER` | SSH user (e.g. `opc` or `ubuntu`) |
+| `SSH_PRIVATE_KEY` | private key authorized on the VM |
+| `DEPLOY_PATH` | absolute path to the repo checkout on the VM |
+| `SSH_PORT` | optional, defaults to `22` |
 
 ## Notes / gotchas
 
