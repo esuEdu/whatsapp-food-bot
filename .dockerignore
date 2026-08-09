@@ -1,0 +1,21 @@
+# Keep secrets and local cruft out of the build context / image layers.
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.md
+LICENSE
+.vscode
+.idea
+*.log
+main
+server
+app
+
+# Compose / deploy files aren't needed inside the image.
+docker-compose.yml
+docker-compose.override.yml
+compose.prod.yml
+Dockerfile
+.dockerignore

@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/esuEdu/whatsapp-food-bot/internal/service"
 	"github.com/esuEdu/whatsapp-food-bot/internal/whatsapp"
@@ -38,7 +40,12 @@ func (h *WebhookHandler) Receive(w http.ResponseWriter, r *http.Request) {
 	// Meta expects a fast 200 — process asynchronously
 	w.WriteHeader(http.StatusOK)
 
+	// The request context is cancelled once this handler returns, so give the
+	// background processing its own context with a bounded lifetime.
 	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+
 		for _, entry := range payload.Entry {
 			for _, change := range entry.Changes {
 				if change.Field != "messages" {
@@ -52,7 +59,7 @@ func (h *WebhookHandler) Receive(w http.ResponseWriter, r *http.Request) {
 				}
 
 				for _, msg := range val.Messages {
-					if err := h.bot.HandleMessage(r.Context(), msg, nameByWaID[msg.From]); err != nil {
+					if err := h.bot.HandleMessage(ctx, msg, nameByWaID[msg.From]); err != nil {
 						log.Printf("handle message from %s: %v", msg.From, err)
 					}
 				}
