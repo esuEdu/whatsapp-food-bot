@@ -54,8 +54,10 @@ func run() error {
 
 	// Handlers
 	webhookHandler := handler.NewWebhookHandler(cfg.WebhookVerifyToken, bot)
+	healthHandler := handler.NewHealthHandler(pool)
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", healthHandler.Check)
 	mux.HandleFunc("GET /webhook", webhookHandler.Verify)
 	mux.HandleFunc("POST /webhook", webhookHandler.Receive)
 
