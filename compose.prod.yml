@@ -1,0 +1,27 @@
+# Production stack for the Oracle Cloud VM.
+# The database lives on Neon, so there is no Postgres service here — only the
+# app and the Cloudflare Tunnel connector that fronts it with HTTPS.
+#
+#   docker compose -f compose.prod.yml up -d --build
+#
+services:
+  app:
+    build: .
+    image: whatsapp-food-bot:latest
+    env_file: .env
+    restart: unless-stopped
+    # No public port mapping: the app is only reachable inside the compose
+    # network, via the cloudflared service. It never listens on the host.
+    expose:
+      - "8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    # Named tunnel driven by TUNNEL_TOKEN (from .env). Configure its public
+    # hostname → http://app:8080 in the Cloudflare Zero Trust dashboard.
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    depends_on:
+      - app

@@ -1,0 +1,62 @@
+name: Deploy
+
+# Manual only — no push/auto triggers. Run it from the Actions tab
+# (Actions → Deploy → Run workflow) when you want to ship.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to deploy on the VM (branch or tag)"
+        required: true
+        default: main
+
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   SSH_HOST         public IP / hostname of the Oracle VM
+#   SSH_USER         SSH user (e.g. opc or ubuntu)
+#   SSH_PRIVATE_KEY  private key authorized on the VM
+#   DEPLOY_PATH      absolute path to the repo checkout on the VM
+# Optional:
+#   SSH_PORT         SSH port (defaults to 22)
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & vet (gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: go vet ./...
+
+  deploy:
+    name: Deploy to Oracle VM
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH deploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          envs: REF
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.DEPLOY_PATH }}"
+            git fetch --all --prune
+            git checkout "$REF"
+            git pull --ff-only origin "$REF"
+            docker compose -f compose.prod.yml up -d --build
+            docker image prune -f
+            docker compose -f compose.prod.yml ps
+        env:
+          REF: ${{ inputs.ref }}
